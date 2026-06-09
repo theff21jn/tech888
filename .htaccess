@@ -1,0 +1,105 @@
+# ============================================================
+# SMM Boost — SEO friendly URLs, security & performance
+# ============================================================
+#
+# DEPLOY CHECKLIST:
+#   - ถ้า site อยู่ที่ root domain (https://yourdomain.com) → RewriteBase /
+#   - ถ้า site อยู่ใน subfolder (https://yourdomain.com/smm) → RewriteBase /smm/
+#   - เปิด HSTS หลังจาก HTTPS พร้อม (บรรทัด Strict-Transport-Security)
+#   - เปิด ErrorDocument ชี้ไปที่ 404.php ถ้ามี
+# ============================================================
+
+Options -Indexes
+ServerSignature Off
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Root domain → RewriteBase /
+    # Subfolder   → RewriteBase /folder-name/
+    RewriteBase /
+
+    # robots.txt → seo/robots.php
+    RewriteRule ^robots\.txt$ seo/robots.php [L]
+
+    # sitemap.xml → seo/sitemap.php
+    RewriteRule ^sitemap\.xml$ seo/sitemap.php [L]
+
+    # Backward-compatible routes after folder cleanup
+    RewriteRule ^account\.php$ customer/account.php [L,QSA]
+    RewriteRule ^topup\.php$ customer/topup.php [L,QSA]
+    RewriteRule ^register\.php$ customer/register.php [L,QSA]
+    RewriteRule ^customer_login\.php$ customer/login.php [L,QSA]
+    RewriteRule ^customer_logout\.php$ customer/logout.php [L,QSA]
+    RewriteRule ^order_submit\.php$ actions/order.php [L,QSA]
+    RewriteRule ^lead_submit\.php$ actions/lead.php [L,QSA]
+    RewriteRule ^api_coupon_check\.php$ api/coupon_check.php [L,QSA]
+    RewriteRule ^sitemap\.php$ seo/sitemap.php [L,QSA]
+    RewriteRule ^robots\.php$ seo/robots.php [L,QSA]
+
+    # /portfolio       → portfolio.php (list)
+    RewriteRule ^portfolio/?$ portfolio.php [L,QSA]
+
+    # /portfolio/{slug} → portfolio_detail.php?slug={slug}
+    # Slug pattern intentionally permissive (any non-slash run) so Thai/UTF-8
+    # URL-encoded slugs work without needing PCRE Unicode classes.
+    RewriteRule ^portfolio/([^/]+)/?$ portfolio_detail.php?slug=$1 [L,QSA,B]
+
+    # Block direct access to sensitive folders
+    RewriteRule ^(config|includes|sql)(/|$) - [F,L]
+
+    # Hide .htaccess and .env-like files
+    RewriteRule ^\. - [F,L]
+
+    # Trailing slash normalization disabled by default — re-enable only after
+    # adjusting the redirect target to match RewriteBase if needed.
+    # RewriteCond %{REQUEST_FILENAME} !-d
+    # RewriteRule ^(.+)/$ /$1 [R=301,L]
+</IfModule>
+
+# ----------- Security headers -----------
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+    Header set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+    # HSTS — เปิดเมื่อ HTTPS พร้อมใช้ (ลบ # ออกด้านล่าง)
+    # Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+</IfModule>
+
+# ----------- Compression -----------
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css text/javascript
+    AddOutputFilterByType DEFLATE application/javascript application/x-javascript application/json
+    AddOutputFilterByType DEFLATE application/xml application/rss+xml application/atom+xml
+    AddOutputFilterByType DEFLATE image/svg+xml font/ttf font/otf font/woff font/woff2
+</IfModule>
+
+# ----------- Browser caching -----------
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css                "access plus 1 month"
+    ExpiresByType application/javascript  "access plus 1 month"
+    ExpiresByType image/jpeg              "access plus 6 months"
+    ExpiresByType image/png               "access plus 6 months"
+    ExpiresByType image/webp              "access plus 6 months"
+    ExpiresByType image/avif              "access plus 6 months"
+    ExpiresByType image/svg+xml           "access plus 6 months"
+    ExpiresByType font/woff2              "access plus 1 year"
+    ExpiresByType image/x-icon            "access plus 1 year"
+    ExpiresByType text/html               "access plus 0 seconds"
+    ExpiresByType application/xml         "access plus 1 hour"
+</IfModule>
+
+# ----------- Custom error pages -----------
+# ปรับ path ให้ตรงกับ RewriteBase ด้านบน
+# ErrorDocument 404 /404.php
+# ErrorDocument 500 /500.php
+
+# ----------- Block sensitive files -----------
+<FilesMatch "\.(env|sql|md|json|lock|gitignore|gitattributes|log)$">
+    Require all denied
+</FilesMatch>
+
+# Direct access to /includes /config /sql is already blocked by the
+# RewriteRule above; no extra FilesMatch needed (it would inadvertently
+# block legitimate user-facing pages like admin/seo.php).
